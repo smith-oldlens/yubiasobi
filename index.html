@@ -666,6 +666,19 @@ function fanfare(){
     o.start(t); o.stop(t+.55);
   });
 }
+function sparkleFanfare(){
+  if (!settings.sound || !AC) return;
+  [660, 880, 1109, 1319].forEach((fq, i)=>{
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = fq;
+    const t = AC.currentTime + i*.09;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.linearRampToValueAtTime(.15, t+.012);
+    g.gain.exponentialRampToValueAtTime(.001, t+.4);
+    o.connect(g).connect(AC.destination);
+    o.start(t); o.stop(t+.42);
+  });
+}
 function poof(){
   if (!settings.sound || !AC || !noiseBuf) return;
   const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
@@ -1168,7 +1181,7 @@ $("animalBtn").addEventListener("click", ()=>{
   wool.classList.remove("pop");
   void wool.offsetWidth;
   wool.classList.add("pop");
-  pop(520); setTimeout(()=>pop(700), 110);
+  pop(760); setTimeout(()=>pop(560), 90);
 });
 $("shearHome").addEventListener("click", ()=>{ pop(440); go("home"); });
 
@@ -1463,7 +1476,7 @@ function mkSave(){
   }
 }
 $("mkDone").addEventListener("click", ()=>{
-  fanfare();
+  sparkleFanfare();
   const stage = $("makeupStage");
   const cols = ["#F5B62F","#E8607A","#6EC6E8","#8FCB6B","#C79BE0"];
   for (let i=0;i<10;i++){
