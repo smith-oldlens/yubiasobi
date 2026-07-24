@@ -1,5 +1,5 @@
 /* ゆびあそびランド service worker — 単一HTMLアプリをオフラインで使えるようにする */
-const CACHE = "yubiasobi-v9";
+const CACHE = "yubiasobi-v10";
 const ASSETS = [
   "./",
   "./index.html",
@@ -31,6 +31,31 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+
+  // バージョン確認用ファイルは常にネットワークへ素通しする（キャッシュさせない＝更新検知に使う）
+  if (url.pathname.endsWith("/version.txt")) {
+    e.respondWith(fetch(e.request, { cache: "no-store" }).catch(() => new Response(CACHE)));
+    return;
+  }
+
+  const isNav = e.request.mode === "navigate" || e.request.destination === "document";
+  if (isNav) {
+    // 本体HTMLはオンラインなら常に最新を取りに行く（cache-firstだと更新に永久に気づけないため）
+    e.respondWith(
+      fetch(e.request, { cache: "no-store" })
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          return res;
+        })
+        // オフラインのときだけキャッシュ済みの本体を返す
+        .catch(() => caches.match(e.request).then((hit) => hit || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  // 画像・アイコン等の静的アセットは従来どおりcache-first（オフライン最優先・高速）
   e.respondWith(
     caches.match(e.request).then((hit) =>
       hit ||
@@ -40,7 +65,6 @@ self.addEventListener("fetch", (e) => {
           caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
           return res;
         })
-        // オフラインでどのページ要求が来ても、キャッシュ済みの本体を返す
         .catch(() => caches.match("./index.html").then((h) => h || caches.match("./")))
     )
   );

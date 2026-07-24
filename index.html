@@ -1515,8 +1515,38 @@ document.addEventListener("gesturestart", e=>e.preventDefault());
 document.addEventListener("dblclick", e=>e.preventDefault());
 
 /* PWA: オフライン対応（https/localhostのみ登録。file://では無害にスキップ） */
+const APP_VERSION = "v10";  // sw.jsのCACHE名・version.txtと合わせて更新する
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{}));
+  /* iOSのホーム画面アプリは「アプリスイッチャーからの復帰」では読み込み直しが起きず、
+     新しいバージョンがあっても永久に気づけないことがある。
+     画面に戻ってきた瞬間に version.txt をキャッシュ無視で取りに行き、ズレていたら自分で読み込み直す */
+  let reloading = false;
+  function checkForUpdate(){
+    if (reloading || !navigator.onLine) return;
+    fetch("version.txt", { cache: "no-store" })
+      .then(r => r.ok ? r.text() : null)
+      .then(v => {
+        if (!v) return;
+        v = v.trim();
+        if (!v || v === APP_VERSION) return;
+        // 直近15秒以内に既に自動更新を試みていたら止める（デプロイ不整合等での無限リロード防止）
+        const last = sessionStorage.getItem("yubiasobi_reload_guard");
+        const now = Date.now();
+        if (last && now - Number(last) < 15000) return;
+        try { sessionStorage.setItem("yubiasobi_reload_guard", String(now)); } catch(e){}
+        reloading = true;
+        location.reload();
+      })
+      .catch(()=>{});
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkForUpdate(); });
+  window.addEventListener("pageshow", checkForUpdate);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  });
 }
 </script>
 </body>
