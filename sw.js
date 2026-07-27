@@ -1,5 +1,5 @@
 /* ゆびあそびランド service worker — 単一HTMLアプリをオフラインで使えるようにする */
-const CACHE = "yubiasobi-v11";
+const CACHE = "yubiasobi-v12";
 const ASSETS = [
   "./",
   "./index.html",
